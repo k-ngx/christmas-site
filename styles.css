@@ -247,6 +247,11 @@ body {
   transform: translateY(0);
 }
 
+.ctrl-btn.is-off {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

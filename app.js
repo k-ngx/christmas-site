@@ -44,6 +44,15 @@
       weather: 'snow',
       baubleStyle: 'capi',
       music: 'christmas.mp3'
+    },
+    tlan: {
+      displayName: 'Lan',
+      wish: 'Chúc bạn có một Noel bình an, thi được điểm cao và nhớ giữ gìn sức khỏe',
+      presentPreset: 'tlan',
+      topper: 'star',
+      weather: 'snow',
+      baubleStyle: 'tlan',
+      music: 'love.mp3'
     }
   };
 
@@ -59,12 +68,15 @@
   const ctx = canvas.getContext('2d', { alpha: true });
   const dedicationSr = document.getElementById('dedication-sr');
 
+  const btnBack = document.getElementById('btn-back');
+  const btnWish = document.getElementById('btn-wish');
   const btnReplay = document.getElementById('btn-replay');
   const btnMute = document.getElementById('btn-mute');
   const btnPause = document.getElementById('btn-pause');
   const bgMusic = document.getElementById('bg-music');
 
   let isMuted = false;
+  let showWishText = true;
 
   function playMusicFromStart() {
     if (!bgMusic) return;
@@ -373,18 +385,23 @@
     }
   }
 
-  const baubles = [];
-  {
+  let baubles = [];
+  function generateBaubles() {
     const count = 32;
+    const placed = [];
+    const posRng = createRng(20261225);
+    const dumplingCount = Math.round(count * 0.6); // 60% dumpling, 40% normal
+
     for (let i = 0; i < count; i++) {
-      const t = 0.07 + (i / count) * 0.78 + (rng() - 0.5) * 0.025;
-      const theta = i * 2.39996 + rng() * 0.22;
+      const t = 0.07 + (i / count) * 0.78 + (posRng() - 0.5) * 0.025;
+      const theta = i * 2.39996 + posRng() * 0.22;
       const clampedT = clamp(t, 0.05, 0.89);
       const radius = 0.112 + (1 - clampedT) * 0.032;
       const r = getPineRadius(clampedT, theta) + radius * 0.76;
       const y = TREE_Y_MIN + clampedT * TREE_HEIGHT;
       const palette = baublePalette[i % baublePalette.length];
-      baubles.push({
+
+      placed.push({
         cx: Math.cos(theta) * r,
         cy: y,
         cz: Math.sin(theta) * r,
@@ -392,10 +409,23 @@
         dark: palette.dark,
         main: palette.main,
         hi: palette.hi,
+        isDumpling: i < dumplingCount,
+        isGoldenDumpling: Math.random() < 0.5,
         appearAt: lerp(T_DECOR_START + 0.12, T_DECOR_END, i / count)
       });
     }
+
+    // Randomly shuffle which baubles are dumplings (60%) vs normal (40%) so they don't stick to a pattern
+    for (let i = placed.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = placed[i].isDumpling;
+      placed[i].isDumpling = placed[j].isDumpling;
+      placed[j].isDumpling = tmp;
+    }
+
+    baubles = placed;
   }
+  generateBaubles();
 
   // 6. Sculptural High-Detail 3D Golden Star on Top
   const starPoints = [];
@@ -547,6 +577,41 @@
     miniCapiOffsets.push({ nx: 0.16, ny: 0.90, nz: 0.95, part: 'orange' });
     miniCapiOffsets.push({ nx: -0.16, ny: 0.90, nz: 0.95, part: 'orange' });
     miniCapiOffsets.push({ nx: 0, ny: 1.08, nz: 0.95, part: 'leaf' });
+  }
+
+  // Unit offsets for 3D Har Gow (pleated dumpling) ornaments (used in "tlan" preset)
+  const harGowOffsets = [];
+  {
+    // Plump crescent-domed dumpling belly with sculpted vertical pleats
+    for (let li = 0; li <= 8; li++) {
+      const phi = (li / 8) * Math.PI;
+      const sinP = Math.sin(phi);
+      const cosP = Math.cos(phi);
+      const lonN = li === 0 || li === 8 ? 1 : Math.max(6, Math.round(sinP * 18));
+      for (let lj = 0; lj < lonN; lj++) {
+        const th = (lj / lonN) * Math.PI * 2;
+        const pleat = cosP > -0.1 ? 1 + 0.14 * Math.cos(th * 7) * clamp(cosP + 0.25, 0, 1) : 1;
+        // Slightly flat bottom, wider crescent waist, pleated domed top
+        const yFlat = cosP < -0.55 ? -0.55 : cosP * 0.85;
+        const nx = sinP * Math.cos(th) * 1.18 * pleat;
+        const ny = yFlat;
+        const nz = sinP * Math.sin(th) * 0.88 * pleat;
+        const isRidge = cosP > 0.55 && Math.cos(th * 7) > 0.35;
+        const isBelly = cosP > -0.35 && cosP < 0.35;
+        harGowOffsets.push({ nx, ny, nz, isRidge, isBelly });
+      }
+    }
+    // Crimped pleated top crest running across the dumpling
+    for (let u = -0.85; u <= 0.85; u += 0.22) {
+      const scallop = Math.sin((u + 0.85) * 9.5) * 0.12;
+      harGowOffsets.push({
+        nx: u,
+        ny: 0.88 + scallop,
+        nz: Math.sin(u * 2.2) * 0.14,
+        isRidge: true,
+        isBelly: false
+      });
+    }
   }
 
   // =========================================================================
@@ -1626,6 +1691,367 @@
       return items.map((fn, idx) => fn(lerp(T_PRESENTS_START, T_PRESENTS_END - 0.35, idx / items.length)));
     }
 
+    if (preset === 'tlan') {
+      const buildCat = (cfg, appearAt) => {
+        const pts = [];
+        const cx = Math.cos(cfg.angle) * cfg.dist;
+        const cz = Math.sin(cfg.angle) * cfg.dist;
+        const rNorm = cfg.dist / GROUND_RADIUS;
+        const baseY = 0.055 * (1 - rNorm * rNorm);
+        const cosR = Math.cos(cfg.rot);
+        const sinR = Math.sin(cfg.rot);
+        const s = cfg.scale || 1.0;
+
+        const coatColor = (lx, ly, lz) => {
+          if (cfg.pattern === 'calico') {
+            if (lx > 0.03 && ly > 0.16) return { d: '#9a3412', m: '#f97316', h: '#fdba74' };
+            if (lx < -0.04 && lz < 0.03 && ly < 0.34) return { d: '#020617', m: '#1e293b', h: '#475569' };
+            if (lx < -0.03 && ly > 0.32) return { d: '#020617', m: '#1e293b', h: '#475569' };
+            return { d: '#cbd5e1', m: '#f8fafc', h: '#ffffff' };
+          }
+          if (cfg.pattern === 'cream') {
+            // Soft cream/siamese cat with warm cocoa points on ears/paws/tail
+            if (ly < 0.05 || lz < -0.15) return { d: '#5c240c', m: '#92400e', h: '#b45309' };
+            return { d: '#e2e8f0', m: '#fef3c7', h: '#ffffff' };
+          }
+          // Ginger tabby with stripes & cream chest/paws
+          if (lz > 0.08 && Math.abs(lx) < 0.07 && ly < 0.28) {
+            return { d: '#fde68a', m: '#fef3c7', h: '#ffffff' };
+          }
+          const stripe = Math.sin(ly * 38 + lx * 14) > 0.45;
+          if (stripe) return { d: '#7c2d12', m: '#c2410c', h: '#ea580c' };
+          return { d: '#b45309', m: '#f59e0b', h: '#fde68a' };
+        };
+
+        const addLocal = (lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride = '') => {
+          const sx = lx * s, sy = ly * s, sz = lz * s;
+          const rx = sx * cosR - sz * sinR;
+          const rz = sx * sinR + sz * cosR;
+          const rnx = nx * cosR - nz * sinR;
+          const rnz = nx * sinR + nz * cosR;
+          pts.push({ lx: rx, ly: sy, lz: rz, nx: rnx, ny, nz: rnz, dark, main, hi, chOverride });
+        };
+
+        const addCatHeadAndEars = (headY, headZ) => {
+          // Round cat head
+          for (let li = 0; li <= 9; li++) {
+            const phi = (li / 9) * Math.PI;
+            const sinP = Math.sin(phi);
+            const cosP = Math.cos(phi);
+            const lonN = li === 0 || li === 9 ? 1 : Math.max(6, Math.round(sinP * 20));
+            for (let lj = 0; lj < lonN; lj++) {
+              const th = (lj / lonN) * Math.PI * 2;
+              const nx = sinP * Math.cos(th);
+              const ny = cosP;
+              const nz = sinP * Math.sin(th);
+              const lx = nx * 0.112;
+              const ly = headY + ny * 0.098;
+              const lz = headZ + nz * 0.102;
+              const isEye = nz > 0.65 && Math.abs(Math.abs(nx) - 0.38) < 0.18 && ny > 0.05 && ny < 0.32;
+              const isNose = nz > 0.85 && Math.abs(nx) < 0.16 && ny > -0.22 && ny < 0.02;
+              if (isEye) {
+                addLocal(lx, ly, lz, nx, ny, nz, '#020617', '#0f172a', '#1e293b', '@');
+              } else if (isNose) {
+                addLocal(lx, ly, lz, nx, ny, nz, '#be185d', '#f472b6', '#fbcfe8', '*');
+              } else {
+                const c = coatColor(lx, ly, lz);
+                addLocal(lx, ly, lz, nx, ny, nz, c.d, c.m, c.h);
+              }
+            }
+          }
+          // Two tall pointed triangular cat ears (with pink inner ears)
+          for (const side of [-1, 1]) {
+            for (let u = 0; u <= 1; u += 0.16) {
+              const w = (1 - u) * 0.048;
+              const ey = headY + 0.078 + u * 0.095;
+              const exBase = side * (0.066 + u * 0.015);
+              for (let dx = -w; dx <= w + 0.001; dx += 0.018) {
+                const isInner = Math.abs(dx) < w * 0.55 && u < 0.72;
+                const c = coatColor(exBase + dx, ey, headZ);
+                addLocal(exBase + dx, ey, headZ + 0.02, 0, 0.4, 0.9, isInner ? '#be185d' : c.d, isInner ? '#fda4af' : c.m, isInner ? '#fff1f2' : c.h, '^');
+                addLocal(exBase + dx, ey, headZ - 0.01, 0, 0.4, -0.9, c.d, c.m, c.h, '^');
+              }
+            }
+          }
+        };
+
+        if (cfg.pose === 'stand') {
+          // STANDING CAT: horizontal torso on 4 straight legs + upright curled tail
+          for (let li = 0; li <= 11; li++) {
+            const phi = (li / 11) * Math.PI;
+            const sinP = Math.sin(phi);
+            const cosP = Math.cos(phi);
+            const lonN = li === 0 || li === 11 ? 1 : Math.max(8, Math.round(sinP * 22));
+            for (let lj = 0; lj < lonN; lj++) {
+              const th = (lj / lonN) * Math.PI * 2;
+              const nx = sinP * Math.cos(th);
+              const ny = cosP;
+              const nz = sinP * Math.sin(th);
+              const lx = nx * 0.105;
+              const ly = 0.22 + ny * 0.095;
+              const lz = nz * 0.21;
+              const c = coatColor(lx, ly, lz);
+              addLocal(lx, ly, lz, nx, ny, nz, c.d, c.m, c.h);
+            }
+          }
+          // 4 standing cat legs
+          const legs = [
+            { x: -0.055, z: 0.13 }, { x: 0.055, z: 0.13 },
+            { x: -0.055, z: -0.13 }, { x: 0.055, z: -0.13 }
+          ];
+          for (const leg of legs) {
+            for (let y = 0.01; y <= 0.16; y += 0.022) {
+              for (let a = 0; a < 8; a++) {
+                const th = (a / 8) * Math.PI * 2;
+                const c = y < 0.045 ? { d: '#cbd5e1', m: '#f8fafc', h: '#ffffff' } : coatColor(leg.x, y, leg.z);
+                addLocal(leg.x + Math.cos(th) * 0.028, y, leg.z + Math.sin(th) * 0.028, Math.cos(th), 0, Math.sin(th), c.d, c.m, c.h, '|');
+              }
+            }
+          }
+          addCatHeadAndEars(0.32, 0.21);
+          // High upright standing tail with cute tip curl
+          for (let u = 0; u <= 1; u += 0.06) {
+            const ty = 0.24 + u * 0.24;
+            const tz = -0.20 - Math.sin(u * Math.PI * 0.7) * 0.05;
+            const tx = Math.sin(u * Math.PI * 1.4) * 0.04;
+            const c = coatColor(tx, ty, tz);
+            addLocal(tx, ty, tz, 0, 0.3, -1, c.d, c.m, c.h, '#');
+            addLocal(tx + 0.016, ty, tz, 0.5, 0.3, -0.8, c.d, c.m, c.h, '#');
+          }
+        } else if (cfg.pose === 'lay') {
+          // LYING DOWN CAT: cozy cat loaf resting low on the white snow
+          for (let li = 0; li <= 11; li++) {
+            const phi = (li / 11) * Math.PI;
+            const sinP = Math.sin(phi);
+            const cosP = Math.cos(phi);
+            const lonN = li === 0 || li === 11 ? 1 : Math.max(8, Math.round(sinP * 24));
+            for (let lj = 0; lj < lonN; lj++) {
+              const th = (lj / lonN) * Math.PI * 2;
+              const nx = sinP * Math.cos(th);
+              const ny = cosP;
+              const nz = sinP * Math.sin(th);
+              const lx = nx * 0.135;
+              const ly = Math.max(0.015, 0.095 + ny * 0.095);
+              const lz = nz * 0.23;
+              const c = coatColor(lx, ly, lz);
+              addLocal(lx, ly, lz, nx, ny, nz, c.d, c.m, c.h);
+            }
+          }
+          // Front paws stretched forward resting on the snow
+          for (const side of [-1, 1]) {
+            for (let z = 0.18; z <= 0.31; z += 0.024) {
+              addLocal(side * 0.058, 0.028, z, 0, 1, 0.3, '#cbd5e1', '#f8fafc', '#ffffff', '=');
+              addLocal(side * 0.058 + 0.018, 0.028, z, 0, 1, 0.3, '#cbd5e1', '#f8fafc', '#ffffff', '=');
+            }
+          }
+          addCatHeadAndEars(0.16, 0.22);
+          // Tail curled cozily along the ground around its side
+          for (let u = 0; u <= 1; u += 0.06) {
+            const ang = Math.PI + u * 1.65;
+            const tx = Math.sin(ang) * 0.16;
+            const tz = Math.cos(ang) * 0.22 - 0.04;
+            const c = coatColor(tx, 0.035, tz);
+            addLocal(tx, 0.035, tz, 0, 1, 0, c.d, c.m, c.h, '~');
+          }
+        } else {
+          // SITTING CAT: upright pear-shaped body + tucked front paws + curled tail
+          for (let li = 0; li <= 12; li++) {
+            const t = li / 12;
+            const y = 0.02 + t * 0.28;
+            const rad = lerp(0.145, 0.095, Math.pow(t, 0.85)) * Math.sin(clamp(t * 0.88 + 0.12, 0.1, 0.96) * Math.PI);
+            const count = Math.max(10, Math.round(rad * 160));
+            for (let i = 0; i < count; i++) {
+              const th = (i / count) * Math.PI * 2;
+              const lx = Math.cos(th) * rad;
+              const lz = Math.sin(th) * rad * 1.08;
+              const c = coatColor(lx, y, lz);
+              addLocal(lx, y, lz, Math.cos(th), 0.15, Math.sin(th), c.d, c.m, c.h);
+            }
+          }
+          for (const side of [-1, 1]) {
+            for (let a = 0; a < 10; a++) {
+              const th = (a / 10) * Math.PI * 2;
+              addLocal(side * 0.055 + Math.cos(th) * 0.032, 0.03, 0.12 + Math.sin(th) * 0.032, 0, 0.8, 0.6, '#cbd5e1', '#f8fafc', '#ffffff', '#');
+            }
+          }
+          addCatHeadAndEars(0.36, 0.02);
+          for (let u = 0; u <= 1; u += 0.06) {
+            const ty = 0.05 + u * 0.30;
+            const tz = -0.13 - Math.sin(u * Math.PI * 0.85) * 0.09;
+            const tx = Math.sin(u * Math.PI * 1.2) * 0.05;
+            const c = coatColor(tx, ty, tz);
+            addLocal(tx, ty, tz, 0, 0.3, -1, c.d, c.m, c.h, '#');
+            addLocal(tx + 0.018, ty, tz, 0.5, 0.3, -0.8, c.d, c.m, c.h, '#');
+          }
+        }
+
+        return { cx, cz, baseY, appearAt, points: pts };
+      };
+
+      const buildDog = (cfg, appearAt) => {
+        const pts = [];
+        const cx = Math.cos(cfg.angle) * cfg.dist;
+        const cz = Math.sin(cfg.angle) * cfg.dist;
+        const rNorm = cfg.dist / GROUND_RADIUS;
+        const baseY = 0.055 * (1 - rNorm * rNorm);
+        const cosR = Math.cos(cfg.rot);
+        const sinR = Math.sin(cfg.rot);
+        const s = cfg.scale || 1.0;
+
+        const coatColor = (lx, ly, lz) => {
+          if (cfg.pattern === 'black') {
+            // Sleek glossy black dog fur (charcoal-black with subtle slate highlight so 3D form pops!)
+            return { d: '#020617', m: '#1e293b', h: '#475569' };
+          }
+          if (cfg.pattern === 'spotted') {
+            const spot = Math.sin(lx * 34 + ly * 26) * Math.cos(lz * 32 - ly * 18) > 0.48;
+            if (spot) return { d: '#020617', m: '#1e293b', h: '#334155' };
+            return { d: '#cbd5e1', m: '#f8fafc', h: '#ffffff' };
+          }
+          if (lz > 0.06 && Math.abs(lx) < 0.08 && ly < 0.28) {
+            return { d: '#cbd5e1', m: '#f8fafc', h: '#ffffff' };
+          }
+          if (ly < 0.06) return { d: '#cbd5e1', m: '#f8fafc', h: '#ffffff' };
+          return { d: '#92400e', m: '#d97706', h: '#fbbf24' };
+        };
+
+        const addLocal = (lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride = '') => {
+          const sx = lx * s, sy = ly * s, sz = lz * s;
+          const rx = sx * cosR - sz * sinR;
+          const rz = sx * sinR + sz * cosR;
+          const rnx = nx * cosR - nz * sinR;
+          const rnz = nx * sinR + nz * cosR;
+          pts.push({ lx: rx, ly: sy, lz: rz, nx: rnx, ny, nz: rnz, dark, main, hi, chOverride });
+        };
+
+        // Sturdy sitting dog body
+        for (let li = 0; li <= 14; li++) {
+          const t = li / 14;
+          const y = 0.02 + t * 0.30;
+          const rad = lerp(0.158, 0.112, Math.pow(t, 0.8)) * Math.sin(clamp(t * 0.88 + 0.12, 0.1, 0.96) * Math.PI);
+          const count = Math.max(14, Math.round(rad * 180));
+          for (let i = 0; i < count; i++) {
+            const th = (i / count) * Math.PI * 2;
+            const lx = Math.cos(th) * rad;
+            const lz = Math.sin(th) * rad * 1.15;
+            if (t > 0.86) {
+              const isTag = lz > 0.08 && Math.abs(lx) < 0.03;
+              addLocal(lx, y, lz, Math.cos(th), 0.2, Math.sin(th), isTag ? '#ca8a04' : '#991b1b', isTag ? '#facc15' : '#ef4444', isTag ? '#fef08a' : '#f87171', isTag ? '*' : '=');
+            } else {
+              const c = coatColor(lx, y, lz);
+              addLocal(lx, y, lz, Math.cos(th), 0.15, Math.sin(th), c.d, c.m, c.h);
+            }
+          }
+        }
+        // Front dog paws
+        for (const side of [-1, 1]) {
+          for (let y = 0.02; y <= 0.14; y += 0.022) {
+            for (let a = 0; a < 8; a++) {
+              const th = (a / 8) * Math.PI * 2;
+              const c = coatColor(side * 0.065, y, 0.14);
+              addLocal(side * 0.065 + Math.cos(th) * 0.034, y, 0.13 + Math.sin(th) * 0.034, Math.cos(th), 0.2, Math.sin(th), c.d, c.m, c.h);
+            }
+          }
+        }
+        // Rounded dog head
+        const headY = 0.39;
+        for (let li = 0; li <= 10; li++) {
+          const phi = (li / 10) * Math.PI;
+          const sinP = Math.sin(phi);
+          const cosP = Math.cos(phi);
+          const lonN = li === 0 || li === 10 ? 1 : Math.max(6, Math.round(sinP * 22));
+          for (let lj = 0; lj < lonN; lj++) {
+            const th = (lj / lonN) * Math.PI * 2;
+            const nx = sinP * Math.cos(th);
+            const ny = cosP;
+            const nz = sinP * Math.sin(th);
+            const lx = nx * 0.122;
+            const ly = headY + ny * 0.112;
+            const lz = 0.03 + nz * 0.118;
+            const isEye = nz > 0.62 && Math.abs(Math.abs(nx) - 0.38) < 0.18 && ny > 0.08 && ny < 0.35;
+            if (isEye) {
+              // Warm amber eyes on black dog so its cute face stands out clearly!
+              const eyeCol = cfg.pattern === 'black'
+                ? { d: '#b45309', m: '#fbbf24', h: '#fef08a' }
+                : { d: '#020617', m: '#0f172a', h: '#1e293b' };
+              addLocal(lx, ly, lz, nx, ny, nz, eyeCol.d, eyeCol.m, eyeCol.h, '@');
+            } else {
+              const c = coatColor(lx, ly, lz);
+              addLocal(lx, ly, lz, nx, ny, nz, c.d, c.m, c.h);
+            }
+          }
+        }
+        // Distinct protruding dog snout / muzzle + shiny nose
+        for (let x = -0.055; x <= 0.056; x += 0.022) {
+          for (let y = headY - 0.055; y <= headY + 0.015; y += 0.022) {
+            for (let z = 0.11; z <= 0.205; z += 0.022) {
+              const isNose = z > 0.182 && Math.abs(x) < 0.03 && y > headY - 0.02;
+              const snoutCol = cfg.pattern === 'black'
+                ? { d: '#020617', m: '#1e293b', h: '#475569' }
+                : (cfg.pattern === 'spotted'
+                  ? { d: '#cbd5e1', m: '#f8fafc', h: '#ffffff' }
+                  : { d: '#e2e8f0', m: '#fef3c7', h: '#ffffff' });
+              addLocal(
+                x, y, z, x * 5, (y - headY) * 5, 1,
+                isNose ? '#334155' : snoutCol.d,
+                isNose ? '#64748b' : snoutCol.m,
+                isNose ? '#94a3b8' : snoutCol.h,
+                isNose ? '@' : '#'
+              );
+            }
+          }
+        }
+        // Two floppy hanging dog ears on the sides of the head
+        const earCol = cfg.pattern === 'black' || cfg.pattern === 'spotted'
+          ? { d: '#020617', m: '#0f172a', h: '#334155' }
+          : { d: '#78350f', m: '#b45309', h: '#d97706' };
+        for (const side of [-1, 1]) {
+          for (let u = 0; u <= 1; u += 0.14) {
+            const ey = headY + 0.06 - u * 0.15;
+            const ex = side * (0.125 + Math.sin(u * Math.PI) * 0.02);
+            for (let dz = -0.04; dz <= 0.04; dz += 0.022) {
+              addLocal(ex, ey, 0.02 + dz, side, -0.2, dz * 4, earCol.d, earCol.m, earCol.h, '#');
+            }
+          }
+        }
+        // Cute wagging dog tail behind back
+        for (let u = 0; u <= 1; u += 0.08) {
+          const ty = 0.08 + u * 0.16;
+          const tz = -0.14 - u * 0.11;
+          const c = coatColor(0, ty, tz);
+          addLocal(0, ty, tz, 0, 0.5, -0.8, c.d, c.m, c.h, '#');
+          addLocal(0.02, ty, tz, 0.4, 0.5, -0.8, c.d, c.m, c.h, '#');
+        }
+
+        return { cx, cz, baseY, appearAt, points: pts };
+      };
+
+      const items = [
+        // 1 Bigger Black Dog + 3 Cats (Standing, Sitting, Lying Down), all facing outward away from the tree!
+        (t) => buildDog({ angle: 1.50, dist: 1.44, rot: 1.50 - Math.PI / 2, scale: 1.32, pattern: 'black' }, t),
+        (t) => buildCat({ angle: 2.30, dist: 1.46, rot: 2.30 - Math.PI / 2, scale: 1.00, pattern: 'calico', pose: 'stand' }, t),
+        (t) => buildCat({ angle: 4.35, dist: 1.44, rot: 4.35 - Math.PI / 2, scale: 1.02, pattern: 'tabby', pose: 'sit' }, t),
+        (t) => buildCat({ angle: 5.20, dist: 1.48, rot: 5.20 - Math.PI / 2, scale: 1.05, pattern: 'cream', pose: 'lay' }, t),
+        // 2 Lush Flower Bouquets
+        (t) => buildFlowerBouquet({ angle: 0.62, dist: 1.42, rot: -0.15, wrapDark: '#9d174d', wrapMain: '#fbcfe8', wrapHi: '#fff1f2' }, t),
+        (t) => buildFlowerBouquet({ angle: 3.55, dist: 1.42, rot: 0.20, wrapDark: '#9f1239', wrapMain: '#fda4af', wrapHi: '#fff1f2' }, t),
+        // Remaining Presents in Red-to-Pink colors!
+        (t) => buildClassicBox({
+          angle: 2.92, dist: 1.38, w: 0.46, h: 0.40, d: 0.42, rot: 0.18,
+          dark: '#881337', box: '#dc2626', hi: '#f87171', ribbon: '#fff1f2', ribDark: '#fda4af'
+        }, t),
+        (t) => buildClassicBox({
+          angle: 5.95, dist: 1.38, w: 0.46, h: 0.42, d: 0.42, rot: -0.22,
+          dark: '#be123c', box: '#f43f5e', hi: '#fda4af', ribbon: '#fef08a', ribDark: '#eab308'
+        }, t),
+        (t) => buildClassicBox({
+          angle: 0.02, dist: 1.40, w: 0.44, h: 0.38, d: 0.40, rot: 0.12,
+          dark: '#be185d', box: '#f472b6', hi: '#fbcfe8', ribbon: '#ffffff', ribDark: '#e2e8f0'
+        }, t)
+      ];
+      return items.map((fn, idx) => fn(lerp(T_PRESENTS_START, T_PRESENTS_END - 0.35, idx / items.length)));
+    }
+
     // Default classic Christmas presents
     const defaultConfigs = [
       { angle: 1.56, dist: 1.15, w: 0.50, h: 0.45, d: 0.46, rot: 0.06, dark: '#7f1d1d', box: '#dc2626', hi: '#f87171', ribbon: '#fde047', ribDark: '#ca8a04' },
@@ -1966,6 +2392,7 @@
     }
 
     presents = buildPresentsForPreset(currentPreset);
+    generateBaubles();
 
     started = true;
     sceneRoot.hidden = false;
@@ -1974,7 +2401,7 @@
 
     entryScreen.classList.add('fade-out');
     setTimeout(() => {
-      entryScreen.hidden = true;
+      if (started) entryScreen.hidden = true;
     }, 680);
 
     animTime = 0;
@@ -2014,6 +2441,24 @@
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
+  btnBack.addEventListener('click', () => {
+    started = false;
+    if (bgMusic) {
+      bgMusic.pause();
+      bgMusic.currentTime = 0;
+    }
+    sceneRoot.hidden = true;
+    entryScreen.hidden = false;
+    entryScreen.classList.remove('fade-out');
+    entryInput.value = '';
+    requestAnimationFrame(() => entryInput.focus());
+  });
+
+  btnWish.addEventListener('click', () => {
+    showWishText = !showWishText;
+    btnWish.classList.toggle('is-off', !showWishText);
+  });
+
   btnReplay.addEventListener('click', () => {
     animTime = 0;
     playMusicFromStart();
@@ -2028,12 +2473,12 @@
         if (p && typeof p.catch === 'function') p.catch(() => {});
       }
     }
-    btnMute.textContent = isMuted ? '🔇 Muted' : '🔊 Sound';
+    btnMute.textContent = isMuted ? '🔇' : '🔊';
   });
 
   btnPause.addEventListener('click', () => {
     autoSpin = !autoSpin;
-    btnPause.textContent = autoSpin ? '❚❚ Spin' : '▶ Spin';
+    btnPause.textContent = autoSpin ? '❚❚' : '▶';
   });
 
   // =========================================================================
@@ -2400,6 +2845,50 @@
               plotPoint(wx, wy, wz, ch, color, cosA, sinA, fov, cx, cy, charAspect);
             }
           }
+        } else if (currentBaubleStyle === 'tlan') {
+          if (b.isDumpling) {
+            // 60% Har Gow (pleated dumpling) — randomly steamed pearly-blush or crispy golden!
+            const isGolden = b.isGoldenDumpling;
+            const hr = r * 1.12;
+            const outAng = Math.atan2(b.cz, b.cx);
+            const cOut = Math.cos(outAng);
+            const sOut = Math.sin(outAng);
+            for (let si = 0; si < harGowOffsets.length; si++) {
+              const o = harGowOffsets[si];
+              const ox = o.nx * -sOut + o.nz * cOut;
+              const oz = o.nx * cOut + o.nz * sOut;
+              const wx = b.cx + ox * hr;
+              const wy = b.cy + o.ny * hr;
+              const wz = b.cz + oz * hr;
+
+              const rnx = ox * cosA - oz * sinA;
+              const rnz = ox * sinA + oz * cosA;
+              const lit = clamp(0.28 + (rnx * LIGHT_DIR.x + o.ny * LIGHT_DIR.y + rnz * LIGHT_DIR.z) * 0.72, 0.08, 1);
+
+              const ch = o.isRidge ? '~' : BAUBLE_RAMP[Math.min(BAUBLE_RAMP.length - 1, Math.floor(lit * BAUBLE_RAMP.length))];
+              let color;
+              if (isGolden) {
+                color = o.isRidge ? '#fef08a' : (lit > 0.72 ? '#fbbf24' : (lit > 0.40 ? '#d97706' : '#92400e'));
+              } else {
+                color = o.isRidge ? '#ffffff' : (o.isBelly && lit < 0.72 ? '#fda4af' : (lit > 0.65 ? '#fff1f2' : '#e2e8f0'));
+              }
+              plotPoint(wx, wy, wz, ch, color, cosA, sinA, fov, cx, cy, charAspect);
+            }
+          } else {
+            // Half normal glossy colorful baubles
+            for (let si = 0; si < sphereOffsets.length; si++) {
+              const o = sphereOffsets[si];
+              const wx = b.cx + o.nx * r;
+              const wy = b.cy + o.ny * r;
+              const wz = b.cz + o.nz * r;
+              const rnx = o.nx * cosA - o.nz * sinA;
+              const rnz = o.nx * sinA + o.nz * cosA;
+              const lit = clamp(0.24 + (rnx * LIGHT_DIR.x + o.ny * LIGHT_DIR.y + rnz * LIGHT_DIR.z) * 0.76, 0.08, 1);
+              const ch = BAUBLE_RAMP[Math.min(BAUBLE_RAMP.length - 1, Math.floor(lit * BAUBLE_RAMP.length))];
+              const color = lit > 0.78 ? b.hi : (lit > 0.42 ? b.main : b.dark);
+              plotPoint(wx, wy, wz, ch, color, cosA, sinA, fov, cx, cy, charAspect);
+            }
+          }
         } else {
           // Default glossy colorful baubles
           for (let si = 0; si < sphereOffsets.length; si++) {
@@ -2507,7 +2996,7 @@
     // STAGE 5: Floating ASCII Art "Gửi [name]" + Wish Paragraph Underneath
     // Un-rotated with 3D perspective, gently bobbing in front of the tree
     // -----------------------------------------------------------------------
-    if (animTime >= T_TEXT_SHOW && asciiTextCells.length > 0) {
+    if (showWishText && animTime >= T_TEXT_SHOW && asciiTextCells.length > 0) {
       const textAge = animTime - T_TEXT_SHOW;
       const reveal = easeOutCubic(textAge / 1.35);
       const floatBob = Math.sin(textAge * 1.8) * 0.75;
