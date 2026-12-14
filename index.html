@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=JetBrains+Mono:wght@400;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Initial Name Entry Screen (nothing else shown until name is submitted) -->
+  <section id="entry-screen" class="entry-screen" aria-label="Enter your name">
+    <form id="entry-form" class="entry-card" autocomplete="off">
+      <label for="entry-input" class="entry-label">Nhập tên của bạn</label>
+      <div class="entry-row">
+        <input
+          id="entry-input"
+          class="entry-input"
+          type="text"
+          maxlength="40"
+          placeholder="Tên của bạn..."
+          required
+          autofocus
+        />
+        <button type="submit" class="entry-submit">→</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Main Christmas Experience (hidden until name is entered) -->
+  <div id="scene-root" class="scene-root" hidden>
+    <div class="sky-backdrop" aria-hidden="true"></div>
+
+    <!-- Fixed top greeting (never rotated with 3D perspective) -->
+    <header class="top-banner" aria-label="Holiday Greeting">
+      <h1 class="merry-title">Merry Christmas!</h1>
+    </header>
+
+    <!-- Main 3D ASCII scene canvas (tree, snow, presents, AND floating ASCII dedication + wish) -->
+    <main class="stage">
+      <canvas id="ascii-canvas" aria-label="3D rotating ASCII Christmas tree animation"></canvas>
+      <div id="dedication-sr" class="sr-only" aria-live="polite"></div>
+    </main>
+
+    <!-- Background Christmas music (place christmas.mp3 in this folder) -->
+    <audio id="bg-music" src="christmas.mp3" loop preload="auto"></audio>
+
+    <!-- Minimal playback controls (no edit button) -->
+    <div class="controls" role="toolbar" aria-label="Scene controls">
+      <button id="btn-replay" class="ctrl-btn" type="button" title="Replay animation and song">
+        ↻
+      </button>
+      <button id="btn-mute" class="ctrl-btn" type="button" title="Mute or unmute music">
+        🔊
+      </button>
+      <button id="btn-pause" class="ctrl-btn" type="button" title="Pause or resume rotation">
+        ❚❚
+      </button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
