@@ -12,7 +12,38 @@
     km: {
       displayName: 'Đăng',
       wish: 'Chúc cậu Giáng Sinh ngày càng béo, có nhiều pizza để ăn',
-      presentPreset: 'km'
+      presentPreset: 'km',
+      topper: 'star',
+      weather: 'snow',
+      baubleStyle: 'default',
+      music: 'christmas.mp3'
+    },
+    love: {
+      displayName: 'Người thương',
+      wish: 'Chúc em một mùa Giáng Sinh thật ngọt ngào, ấm áp và luôn hạnh phúc bên anh!',
+      presentPreset: 'love',
+      topper: 'heart',
+      weather: 'hearts',
+      baubleStyle: 'love',
+      music: 'love.mp3'
+    },
+    tt: {
+      displayName: 'Trong Peo',
+      wish: 'Chúc cậu BMI về mức bình thường, hết bị gout và sớm giành lại người thương',
+      presentPreset: 'fastfood',
+      topper: 'star',
+      weather: 'snow',
+      baubleStyle: 'default',
+      music: 'christmas.mp3'
+    },
+    capi: {
+      displayName: 'pi',
+      wish: 'Chúc cậu Giáng Sinh bình an, thi đc điểm cao và đc gặp nhiều capu',
+      presentPreset: 'capi',
+      topper: 'star',
+      weather: 'snow',
+      baubleStyle: 'capi',
+      music: 'christmas.mp3'
     }
   };
 
@@ -50,6 +81,10 @@
   let currentName = '';
   let currentWish = DEFAULT_WISH;
   let currentPreset = 'default';
+  let currentTopper = 'star';
+  let currentWeather = 'snow';
+  let currentBaubleStyle = 'default';
+  let currentMusic = 'christmas.mp3';
   let started = false;
 
   // =========================================================================
@@ -405,6 +440,113 @@
         });
       }
     }
+  }
+
+  // 6B. Sculptural 3D Glowing Heart Topper (for "love" preset)
+  const heartTopPoints = [];
+  {
+    const gridN = 26;
+    const scaleH = 0.25;
+    for (let iy = -gridN; iy <= gridN; iy++) {
+      for (let ix = -gridN; ix <= gridN; ix++) {
+        // Normalized implicit heart: (x^2 + y^2 - 1)^3 - x^2 * y^3 <= 0
+        const hx = (ix / gridN) * 1.32;
+        const hy = (iy / gridN) * 1.32 + 0.12;
+        const a = hx * hx + hy * hy - 1;
+        const val = a * a * a - hx * hx * hy * hy * hy;
+        if (val > 0) continue;
+
+        // Smooth 3D puffiness based on distance inside the heart boundary
+        const puff = Math.pow(clamp(-val, 0, 1), 0.32);
+        const maxZ = puff * 0.12;
+        const dist = clamp(1 - puff, 0, 1);
+        const px = hx * scaleH;
+        const py = (hy - 0.12) * scaleH;
+
+        for (let iz = -2; iz <= 2; iz++) {
+          heartTopPoints.push({
+            x: px,
+            y: STAR_Y + py,
+            z: (iz / 2) * maxZ,
+            dist
+          });
+        }
+        // Perpendicular heart cross-plane so it looks full from side angles too
+        heartTopPoints.push({
+          x: 0,
+          y: STAR_Y + py,
+          z: px,
+          dist
+        });
+      }
+    }
+  }
+
+  // Unit offsets for cute 3D mini-heart baubles (used in "love" preset)
+  const miniHeartOffsets = [];
+  {
+    const g = 7;
+    for (let iy = -g; iy <= g; iy++) {
+      for (let ix = -g; ix <= g; ix++) {
+        const hx = (ix / g) * 1.3;
+        const hy = (iy / g) * 1.3 + 0.12;
+        const a = hx * hx + hy * hy - 1;
+        const val = a * a * a - hx * hx * hy * hy * hy;
+        if (val > 0) continue;
+        const puff = Math.pow(clamp(-val, 0, 1), 0.35) * 0.65;
+        for (let iz = -1; iz <= 1; iz++) {
+          miniHeartOffsets.push({
+            nx: hx * 0.85,
+            ny: (hy - 0.12) * 0.85,
+            nz: iz * puff
+          });
+        }
+      }
+    }
+  }
+
+  // Unit offsets for tiny 3D capybara ornaments on tree branches (used in "capi" preset)
+  const miniCapiOffsets = [];
+  {
+    // Plump oval body
+    for (let li = 0; li <= 6; li++) {
+      const phi = (li / 6) * Math.PI;
+      const sinP = Math.sin(phi);
+      const cosP = Math.cos(phi);
+      const lonN = li === 0 || li === 6 ? 1 : Math.max(4, Math.round(sinP * 12));
+      for (let lj = 0; lj < lonN; lj++) {
+        const th = (lj / lonN) * Math.PI * 2;
+        miniCapiOffsets.push({
+          nx: sinP * Math.cos(th) * 0.92,
+          ny: cosP * 0.72 - 0.10,
+          nz: sinP * Math.sin(th) * 1.15,
+          part: 'body'
+        });
+      }
+    }
+    // Blocky capybara head facing +Z
+    for (let x = -0.48; x <= 0.48; x += 0.24) {
+      for (let y = 0.08; y <= 0.72; y += 0.22) {
+        for (let z = 0.65; z <= 1.35; z += 0.24) {
+          const isEye = Math.abs(Math.abs(x) - 0.42) < 0.15 && y > 0.42 && y < 0.62 && z > 0.85 && z < 1.15;
+          const isNose = Math.abs(x) < 0.26 && y > 0.22 && y < 0.48 && z > 1.25;
+          miniCapiOffsets.push({
+            nx: x,
+            ny: y,
+            nz: z,
+            part: isEye || isNose ? 'face' : 'head'
+          });
+        }
+      }
+    }
+    // Cute little ears
+    miniCapiOffsets.push({ nx: -0.45, ny: 0.86, nz: 0.65, part: 'ear' });
+    miniCapiOffsets.push({ nx: 0.45, ny: 0.86, nz: 0.65, part: 'ear' });
+    // Tiny orange balanced on top of head!
+    miniCapiOffsets.push({ nx: 0, ny: 0.92, nz: 0.95, part: 'orange' });
+    miniCapiOffsets.push({ nx: 0.16, ny: 0.90, nz: 0.95, part: 'orange' });
+    miniCapiOffsets.push({ nx: -0.16, ny: 0.90, nz: 0.95, part: 'orange' });
+    miniCapiOffsets.push({ nx: 0, ny: 1.08, nz: 0.95, part: 'leaf' });
   }
 
   // =========================================================================
@@ -770,30 +912,715 @@
     return { dark: '#cbd5e1', main: '#f8fafc', hi: '#ffffff' };
   }
 
+  // =========================================================================
+  // "love" Preset Builders: Flower Bouquets & Standing Flowers
+  // =========================================================================
+  function buildFlowerBouquet(cfg, appearAt) {
+    const pts = [];
+    const cx = Math.cos(cfg.angle) * cfg.dist;
+    const cz = Math.sin(cfg.angle) * cfg.dist;
+    const rNorm = cfg.dist / GROUND_RADIUS;
+    const baseY = 0.055 * (1 - rNorm * rNorm);
+    const cosR = Math.cos(cfg.rot);
+    const sinR = Math.sin(cfg.rot);
+
+    const addLocal = (lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride = '') => {
+      const rx = lx * cosR - lz * sinR;
+      const rz = lx * sinR + lz * cosR;
+      const rnx = nx * cosR - nz * sinR;
+      const rnz = nx * sinR + nz * cosR;
+      pts.push({ lx: rx, ly, lz: rz, nx: rnx, ny, nz: rnz, dark, main, hi, chOverride });
+    };
+
+    // Paper wrap cone (pastel pink or cream kraft paper)
+    const coneH = 0.44;
+    for (let li = 0; li <= 24; li++) {
+      const t = li / 24;
+      const y = 0.02 + t * coneH;
+      const r = lerp(0.06, 0.25, t);
+      const count = Math.max(12, Math.round(r * 130));
+      for (let i = 0; i < count; i++) {
+        const th = (i / count) * Math.PI * 2;
+        const isRibbon = t > 0.28 && t < 0.40;
+        const dCol = isRibbon ? '#9f1239' : cfg.wrapDark;
+        const mCol = isRibbon ? '#f43f5e' : cfg.wrapMain;
+        const hCol = isRibbon ? '#fda4af' : cfg.wrapHi;
+        addLocal(Math.cos(th) * r, y, Math.sin(th) * r, Math.cos(th), 0.25, Math.sin(th), dCol, mCol, hCol, isRibbon ? '=' : '');
+      }
+    }
+
+    // Lush green foliage collar around the rim
+    for (let i = 0; i < 42; i++) {
+      const th = (i / 42) * Math.PI * 2;
+      const r = 0.22 + (i % 3) * 0.035;
+      const y = coneH + 0.03 + (i % 2) * 0.03;
+      addLocal(Math.cos(th) * r, y, Math.sin(th) * r, Math.cos(th), 0.7, Math.sin(th), '#14532d', '#16a34a', '#4ade80', '^');
+    }
+
+    // Cluster of blooming roses on top of the bouquet
+    const roseOffsets = [
+      { x: 0, y: coneH + 0.14, z: 0, r: 0.11, d: '#9f1239', m: '#e11d48', h: '#fda4af' },
+      { x: 0.13, y: coneH + 0.09, z: 0.08, r: 0.095, d: '#be185d', m: '#f472b6', h: '#fbcfe8' },
+      { x: -0.13, y: coneH + 0.09, z: 0.08, r: 0.095, d: '#991b1b', m: '#ef4444', h: '#fecaca' },
+      { x: 0.12, y: coneH + 0.08, z: -0.10, r: 0.095, d: '#cbd5e1', m: '#fff1f2', h: '#ffffff' },
+      { x: -0.12, y: coneH + 0.08, z: -0.10, r: 0.095, d: '#be185d', m: '#ec4899', h: '#f9a8d4' },
+      { x: 0, y: coneH + 0.07, z: 0.16, r: 0.09, d: '#9f1239', m: '#f43f5e', h: '#fecdd3' },
+      { x: 0, y: coneH + 0.07, z: -0.16, r: 0.09, d: '#c2410c', m: '#fb923c', h: '#fed7aa' }
+    ];
+    for (const rose of roseOffsets) {
+      for (let li = 0; li <= 5; li++) {
+        const phi = (li / 5) * Math.PI;
+        const sinP = Math.sin(phi);
+        const cosP = Math.cos(phi);
+        const lonN = li === 0 || li === 5 ? 1 : Math.max(5, Math.round(sinP * 12));
+        for (let lj = 0; lj < lonN; lj++) {
+          const th = (lj / lonN) * Math.PI * 2;
+          const nx = sinP * Math.cos(th);
+          const ny = cosP;
+          const nz = sinP * Math.sin(th);
+          addLocal(
+            rose.x + nx * rose.r,
+            rose.y + ny * rose.r * 0.85,
+            rose.z + nz * rose.r,
+            nx, ny, nz,
+            rose.d, rose.m, rose.h,
+            '@'
+          );
+        }
+      }
+    }
+
+    return { cx, cz, baseY, appearAt, points: pts };
+  }
+
+  function buildStandingFlower(cfg, appearAt) {
+    const pts = [];
+    const cx = Math.cos(cfg.angle) * cfg.dist;
+    const cz = Math.sin(cfg.angle) * cfg.dist;
+    const rNorm = cfg.dist / GROUND_RADIUS;
+    const baseY = 0.055 * (1 - rNorm * rNorm);
+    const cosR = Math.cos(cfg.rot);
+    const sinR = Math.sin(cfg.rot);
+
+    const addLocal = (lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride = '') => {
+      const rx = lx * cosR - lz * sinR;
+      const rz = lx * sinR + lz * cosR;
+      const rnx = nx * cosR - nz * sinR;
+      const rnz = nx * sinR + nz * cosR;
+      pts.push({ lx: rx, ly, lz: rz, nx: rnx, ny, nz: rnz, dark, main, hi, chOverride });
+    };
+
+    const stemH = cfg.h || 0.48;
+    // Tall graceful green stem
+    for (let li = 0; li <= 26; li++) {
+      const t = li / 26;
+      const y = 0.01 + t * stemH;
+      const sway = Math.sin(t * Math.PI) * 0.025;
+      for (let a = 0; a < 8; a++) {
+        const th = (a / 8) * Math.PI * 2;
+        addLocal(sway + Math.cos(th) * 0.022, y, Math.sin(th) * 0.022, Math.cos(th), 0.1, Math.sin(th), '#14532d', '#16a34a', '#4ade80', '|');
+      }
+    }
+    // Two sculpted leaves on the stem
+    for (const side of [-1, 1]) {
+      const leafY = stemH * (side > 0 ? 0.45 : 0.62);
+      for (let u = 0; u <= 1; u += 0.1) {
+        const width = Math.sin(u * Math.PI) * 0.055;
+        for (let w = -width; w <= width + 0.001; w += 0.022) {
+          addLocal(side * (0.03 + u * 0.14), leafY + u * 0.06, w, 0, 1, 0, '#14532d', '#22c55e', '#86efac', '~');
+        }
+      }
+    }
+    // Blooming 6-petal flower head
+    const headY = stemH + 0.04;
+    for (let p = 0; p < 6; p++) {
+      const pAng = (p / 6) * Math.PI * 2;
+      const dirX = Math.cos(pAng);
+      const dirZ = Math.sin(pAng);
+      const perpX = -dirZ;
+      const perpZ = dirX;
+      for (let u = 0.15; u <= 1; u += 0.10) {
+        const w = Math.sin(u * Math.PI) * 0.065;
+        const cupY = headY + Math.pow(u, 1.4) * 0.08;
+        for (let s = -w; s <= w + 0.001; s += 0.02) {
+          addLocal(
+            dirX * u * 0.18 + perpX * s,
+            cupY,
+            dirZ * u * 0.18 + perpZ * s,
+            dirX * 0.4, 0.9, dirZ * 0.4,
+            cfg.dark, cfg.main, cfg.hi,
+            '@'
+          );
+        }
+      }
+    }
+    // Golden center pistil
+    for (let r = 0; r <= 0.055; r += 0.02) {
+      for (let a = 0; a < 10; a++) {
+        const th = (a / 10) * Math.PI * 2;
+        addLocal(Math.cos(th) * r, headY + 0.035, Math.sin(th) * r, 0, 1, 0, '#ca8a04', '#facc15', '#fef08a', '*');
+      }
+    }
+
+    return { cx, cz, baseY, appearAt, points: pts };
+  }
+
+  // =========================================================================
+  // "fastfood" Preset Builders: Burger, Fries, Chicken Bucket, Leaning Pizza
+  // =========================================================================
+  function buildBurger(cfg, appearAt) {
+    const pts = [];
+    const cx = Math.cos(cfg.angle) * cfg.dist;
+    const cz = Math.sin(cfg.angle) * cfg.dist;
+    const rNorm = cfg.dist / GROUND_RADIUS;
+    const baseY = 0.055 * (1 - rNorm * rNorm);
+    const R = cfg.r || 0.27;
+
+    const addLocal = (lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride = '') => {
+      pts.push({ lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride });
+    };
+
+    const addCylinder = (y0, y1, rad, dCol, mCol, hCol, ch = '', wavy = 0) => {
+      const stepsY = Math.max(2, Math.round((y1 - y0) / 0.018));
+      for (let iy = 0; iy <= stepsY; iy++) {
+        const y = lerp(y0, y1, iy / stepsY);
+        const count = Math.max(24, Math.round(rad * 165));
+        for (let i = 0; i < count; i++) {
+          const th = (i / count) * Math.PI * 2;
+          const r = rad + (wavy ? Math.sin(th * 9) * wavy : 0);
+          addLocal(Math.cos(th) * r, y, Math.sin(th) * r, Math.cos(th), 0.15, Math.sin(th), dCol, mCol, hCol, ch);
+        }
+      }
+    };
+
+    // 1. Bottom golden bun
+    addCylinder(0.01, 0.09, R * 0.96, '#92400e', '#d97706', '#fbbf24', '#');
+    // 2. Juicy seared beef patty
+    addCylinder(0.09, 0.17, R * 1.02, '#2c0f04', '#5c240c', '#7c2d12', '@');
+    // 3. Melted cheddar cheese (square corners peeking out!)
+    for (let x = -R * 0.92; x <= R * 0.92; x += 0.022) {
+      for (let z = -R * 0.92; z <= R * 0.92; z += 0.022) {
+        const edge = Math.max(Math.abs(x), Math.abs(z)) / (R * 0.92);
+        if (edge > 0.78) {
+          const droop = (edge - 0.78) * 0.14;
+          addLocal(x, 0.185 - droop, z, x, 0.5, z, '#ca8a04', '#facc15', '#fef08a', '=');
+        }
+      }
+    }
+    // 4. Red tomato layer
+    addCylinder(0.185, 0.22, R * 0.96, '#991b1b', '#ef4444', '#fca5a5', '%');
+    // 5. Crinkled green lettuce layer
+    addCylinder(0.22, 0.26, R * 1.06, '#15803d', '#22c55e', '#86efac', '~', 0.028);
+    // 6. Domed sesame-seed top bun
+    const domeBase = 0.26;
+    const domeH = 0.16;
+    for (let li = 0; li <= 12; li++) {
+      const phi = (li / 12) * (Math.PI / 2);
+      const r = Math.cos(phi) * R * 0.98;
+      const y = domeBase + Math.sin(phi) * domeH;
+      const count = li === 12 ? 1 : Math.max(12, Math.round(r * 170));
+      for (let i = 0; i < count; i++) {
+        const th = (i / count) * Math.PI * 2 + li * 0.4;
+        const isSesame = li >= 4 && li <= 10 && (i % 7 === 0);
+        addLocal(
+          Math.cos(th) * r, y, Math.sin(th) * r,
+          Math.cos(th) * Math.cos(phi), Math.sin(phi), Math.sin(th) * Math.cos(phi),
+          isSesame ? '#fef3c7' : '#92400e',
+          isSesame ? '#ffffff' : '#d97706',
+          isSesame ? '#ffffff' : '#fbbf24',
+          isSesame ? '*' : '#'
+        );
+      }
+    }
+
+    return { cx, cz, baseY, appearAt, points: pts };
+  }
+
+  function buildFrenchFries(cfg, appearAt) {
+    const pts = [];
+    const cx = Math.cos(cfg.angle) * cfg.dist;
+    const cz = Math.sin(cfg.angle) * cfg.dist;
+    const rNorm = cfg.dist / GROUND_RADIUS;
+    const baseY = 0.055 * (1 - rNorm * rNorm);
+    const cosR = Math.cos(cfg.rot);
+    const sinR = Math.sin(cfg.rot);
+
+    const addLocal = (lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride = '') => {
+      const rx = lx * cosR - lz * sinR;
+      const rz = lx * sinR + lz * cosR;
+      const rnx = nx * cosR - nz * sinR;
+      const rnz = nx * sinR + nz * cosR;
+      pts.push({ lx: rx, ly, lz: rz, nx: rnx, ny, nz: rnz, dark, main, hi, chOverride });
+    };
+
+    const boxH = 0.34;
+    const step = 0.017;
+    // Red tapered fry carton
+    for (let y = 0.01; y <= boxH; y += step) {
+      const v = y / boxH;
+      const hw = lerp(0.14, 0.21, v);
+      const hd = lerp(0.08, 0.11, v);
+      const frontCut = Math.pow(v, 1.4);
+      // Front & Back
+      for (let x = -hw; x <= hw + 0.001; x += step) {
+        const u = x / hw;
+        const arch = Math.abs(v - (0.36 + 0.24 * Math.sin(Math.abs(u) * Math.PI))) < 0.075 && Math.abs(u) < 0.65;
+        const dCol = arch ? '#ca8a04' : '#991b1b';
+        const mCol = arch ? '#facc15' : '#dc2626';
+        const hCol = arch ? '#fef08a' : '#f87171';
+        // Front dips slightly lower in the middle like real fry cartons
+        if (v < 0.84 + Math.abs(u) * 0.16) {
+          addLocal(x, y, hd, 0, 0, 1, dCol, mCol, hCol, arch ? '@' : '#');
+        }
+        addLocal(x, y, -hd, 0, 0, -1, dCol, mCol, hCol, arch ? '@' : '#');
+      }
+      // Left & Right sides
+      for (let z = -hd; z <= hd + 0.001; z += step) {
+        addLocal(hw, y, z, 1, 0, 0, '#7f1d1d', '#b91c1c', '#ef4444', '#');
+        addLocal(-hw, y, z, -1, 0, 0, '#7f1d1d', '#b91c1c', '#ef4444', '#');
+      }
+      void frontCut;
+    }
+
+    // Generous burst of crispy golden french fry sticks sticking out the top
+    const fryCount = 22;
+    for (let f = 0; f < fryCount; f++) {
+      const fx = ((f % 7) - 3) * 0.052 + ((f * 17) % 5 - 2) * 0.008;
+      const fz = (Math.floor(f / 7) - 1) * 0.055;
+      const leanX = fx * 0.35;
+      const fryH = 0.22 + ((f * 29) % 10) * 0.018;
+      for (let fy = boxH * 0.72; fy <= boxH + fryH; fy += 0.018) {
+        const frac = (fy - boxH * 0.72) / (fryH + boxH * 0.28);
+        const px = fx + leanX * frac;
+        addLocal(px, fy, fz, 0.3, 0.7, 0.6, '#ca8a04', '#facc15', '#fef08a', '|');
+        addLocal(px + 0.016, fy, fz, 0.5, 0.6, 0.5, '#a16207', '#eab308', '#fde047', '|');
+      }
+    }
+
+    return { cx, cz, baseY, appearAt, points: pts };
+  }
+
+  function buildChickenBucket(cfg, appearAt) {
+    const pts = [];
+    const cx = Math.cos(cfg.angle) * cfg.dist;
+    const cz = Math.sin(cfg.angle) * cfg.dist;
+    const rNorm = cfg.dist / GROUND_RADIUS;
+    const baseY = 0.055 * (1 - rNorm * rNorm);
+
+    const addLocal = (lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride = '') => {
+      pts.push({ lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride });
+    };
+
+    const bucketH = 0.44;
+    // Iconic red-and-white vertically striped tapered bucket
+    for (let li = 0; li <= 26; li++) {
+      const v = li / 26;
+      const y = 0.01 + v * bucketH;
+      const r = lerp(0.18, 0.24, v);
+      const count = Math.round(r * 170);
+      for (let i = 0; i < count; i++) {
+        const th = (i / count) * Math.PI * 2;
+        const stripe = Math.floor((th / (Math.PI * 2)) * 12) % 2 === 0;
+        const isRim = v > 0.92;
+        const dCol = isRim ? '#cbd5e1' : (stripe ? '#991b1b' : '#cbd5e1');
+        const mCol = isRim ? '#ffffff' : (stripe ? '#dc2626' : '#f8fafc');
+        const hCol = isRim ? '#ffffff' : (stripe ? '#f87171' : '#ffffff');
+        addLocal(Math.cos(th) * r, y, Math.sin(th) * r, Math.cos(th), 0.15, Math.sin(th), dCol, mCol, hCol, '#');
+      }
+    }
+
+    // Overflowing crispy golden-brown fried chicken pieces on top
+    const pieces = [
+      { x: 0, y: bucketH + 0.08, z: 0, rx: 0.12, ry: 0.10, rz: 0.10 },
+      { x: 0.12, y: bucketH + 0.04, z: 0.08, rx: 0.10, ry: 0.085, rz: 0.09 },
+      { x: -0.12, y: bucketH + 0.05, z: 0.07, rx: 0.10, ry: 0.09, rz: 0.09 },
+      { x: 0.08, y: bucketH + 0.05, z: -0.11, rx: 0.11, ry: 0.085, rz: 0.09 },
+      { x: -0.10, y: bucketH + 0.04, z: -0.09, rx: 0.10, ry: 0.08, rz: 0.10 }
+    ];
+    for (const pc of pieces) {
+      for (let li = 0; li <= 6; li++) {
+        const phi = (li / 6) * Math.PI;
+        const sinP = Math.sin(phi);
+        const cosP = Math.cos(phi);
+        const lonN = li === 0 || li === 6 ? 1 : Math.max(5, Math.round(sinP * 14));
+        for (let lj = 0; lj < lonN; lj++) {
+          const th = (lj / lonN) * Math.PI * 2;
+          const bump = 1 + 0.14 * Math.sin(th * 3 + li * 2);
+          const nx = sinP * Math.cos(th);
+          const ny = cosP;
+          const nz = sinP * Math.sin(th);
+          addLocal(
+            pc.x + nx * pc.rx * bump,
+            pc.y + ny * pc.ry * bump,
+            pc.z + nz * pc.rz * bump,
+            nx, ny, nz,
+            '#78350f', '#b45309', '#f59e0b',
+            '@'
+          );
+        }
+      }
+    }
+
+    return { cx, cz, baseY, appearAt, points: pts };
+  }
+
+  function buildLeaningPizza(cfg, appearAt) {
+    const pts = [];
+    const cx = Math.cos(cfg.angle) * cfg.dist;
+    const cz = Math.sin(cfg.angle) * cfg.dist;
+    const rNorm = cfg.dist / GROUND_RADIUS;
+    const baseY = 0.055 * (1 - rNorm * rNorm);
+
+    // Orient pizza so its face points outward away from the tree, tilted ~30 deg leaning against the tree!
+    const outAngle = cfg.angle;
+    const cosOut = Math.cos(outAngle);
+    const sinOut = Math.sin(outAngle);
+    const tilt = 0.48; // leans back into the tree boughs
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+
+    const R = cfg.r || 0.42;
+
+    // Pepproni disc centers in local pizza disc coords (u, v) in [-R, R]
+    const pepperonis = [
+      { u: 0, v: 0, r: 0.075 },
+      { u: 0.18, v: 0.12, r: 0.072 },
+      { u: -0.18, v: 0.14, r: 0.072 },
+      { u: 0.16, v: -0.16, r: 0.072 },
+      { u: -0.17, v: -0.14, r: 0.072 },
+      { u: 0.0, v: 0.24, r: 0.068 },
+      { u: 0.0, v: -0.24, r: 0.068 }
+    ];
+
+    const gridN = 22;
+    for (let iv = -gridN; iv <= gridN; iv++) {
+      for (let iu = -gridN; iu <= gridN; iu++) {
+        const u = (iu / gridN) * R;
+        const v = (iv / gridN) * R;
+        const r = Math.hypot(u, v);
+        if (r > R) continue;
+
+        let dCol, mCol, hCol, ch;
+        if (r > R * 0.84) {
+          // Baked golden outer crust
+          dCol = '#92400e'; mCol = '#d97706'; hCol = '#fbbf24'; ch = '#';
+        } else {
+          let isPep = false;
+          for (const pep of pepperonis) {
+            if (Math.hypot(u - pep.u, v - pep.v) < pep.r) {
+              isPep = true;
+              break;
+            }
+          }
+          const isBasil = !isPep && ((iu * 7 + iv * 13) & 31) === 0;
+          if (isPep) {
+            dCol = '#7f1d1d'; mCol = '#dc2626'; hCol = '#f87171'; ch = '@';
+          } else if (isBasil) {
+            dCol = '#14532d'; mCol = '#16a34a'; hCol = '#4ade80'; ch = '*';
+          } else {
+            // Melted golden mozzarella cheese
+            dCol = '#ca8a04'; mCol = '#facc15'; hCol = '#fef08a'; ch = '%';
+          }
+        }
+
+        // Local vertical standing disc (v + R so bottom sits on ground y = 0), then tilt back toward tree
+        const up = v + R;
+        const localRadial = -up * sinT; // leans inward toward tree center
+        const localY = up * cosT + 0.01;
+        const localTan = u;
+
+        // Add front face + slight crust thickness on back
+        for (const thick of [0, -0.035]) {
+          const rad = localRadial + thick * cosT;
+          const lx = rad * cosOut - localTan * sinOut;
+          const lz = rad * sinOut + localTan * cosOut;
+          const nx = cosOut * cosT;
+          const nz = sinOut * cosT;
+          const ny = sinT;
+          pts.push({
+            lx,
+            ly: localY,
+            lz,
+            nx: thick < 0 ? -nx : nx,
+            ny,
+            nz: thick < 0 ? -nz : nz,
+            dark: thick < 0 ? '#78350f' : dCol,
+            main: thick < 0 ? '#b45309' : mCol,
+            hi: thick < 0 ? '#d97706' : hCol,
+            chOverride: thick < 0 ? '=' : ch
+          });
+        }
+      }
+    }
+
+    return { cx, cz, baseY, appearAt, points: pts };
+  }
+
+  // =========================================================================
+  // "capi" Preset Builders: Capybaras (various sizes) & 3D Lotus Flowers
+  // =========================================================================
+  function buildCapybara(cfg, appearAt) {
+    const pts = [];
+    const cx = Math.cos(cfg.angle) * cfg.dist;
+    const cz = Math.sin(cfg.angle) * cfg.dist;
+    const rNorm = cfg.dist / GROUND_RADIUS;
+    const baseY = 0.055 * (1 - rNorm * rNorm);
+    const cosR = Math.cos(cfg.rot);
+    const sinR = Math.sin(cfg.rot);
+    const s = cfg.scale || 1.0;
+
+    const addLocal = (lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride = '') => {
+      const sx = lx * s;
+      const sy = ly * s;
+      const sz = lz * s;
+      const rx = sx * cosR - sz * sinR;
+      const rz = sx * sinR + sz * cosR;
+      const rnx = nx * cosR - nz * sinR;
+      const rnz = nx * sinR + nz * cosR;
+      pts.push({ lx: rx, ly: sy, lz: rz, nx: rnx, ny, nz: rnz, dark, main, hi, chOverride });
+    };
+
+    // 1. Plump barrel-shaped warm brown body (elongated along Z)
+    for (let li = 0; li <= 12; li++) {
+      const phi = (li / 12) * Math.PI;
+      const sinP = Math.sin(phi);
+      const cosP = Math.cos(phi);
+      const lonN = li === 0 || li === 12 ? 1 : Math.max(8, Math.round(sinP * 24));
+      for (let lj = 0; lj < lonN; lj++) {
+        const th = (lj / lonN) * Math.PI * 2;
+        const nx = sinP * Math.cos(th);
+        const ny = cosP;
+        const nz = sinP * Math.sin(th);
+        addLocal(
+          nx * 0.17,
+          0.19 + ny * 0.15,
+          nz * 0.25,
+          nx, ny, nz,
+          '#451a03', '#92400e', '#d97706'
+        );
+      }
+    }
+
+    // 2. Four stubby dark-brown legs resting on snow ground
+    const legPos = [
+      { x: -0.09, z: 0.13 }, { x: 0.09, z: 0.13 },
+      { x: -0.09, z: -0.13 }, { x: 0.09, z: -0.13 }
+    ];
+    for (const lp of legPos) {
+      for (let y = 0.01; y <= 0.10; y += 0.022) {
+        for (let a = 0; a < 10; a++) {
+          const th = (a / 10) * Math.PI * 2;
+          addLocal(lp.x + Math.cos(th) * 0.04, y, lp.z + Math.sin(th) * 0.04, Math.cos(th), 0, Math.sin(th), '#2c0f04', '#5c240c', '#78350f', '|');
+        }
+      }
+    }
+
+    // 3. Iconic blocky capybara head & flat snout facing +Z
+    for (let x = -0.10; x <= 0.101; x += 0.022) {
+      for (let y = 0.22; y <= 0.39; y += 0.022) {
+        for (let z = 0.16; z <= 0.36; z += 0.022) {
+          // Only outer shell of the blocky head
+          const onShell =
+            Math.abs(x) > 0.078 ||
+            y < 0.242 || y > 0.368 ||
+            z < 0.182 || z > 0.338;
+          if (!onShell) continue;
+          const isEye = Math.abs(Math.abs(x) - 0.095) < 0.02 && y > 0.31 && y < 0.35 && z > 0.23 && z < 0.28;
+          const isNose = Math.abs(x) < 0.045 && y > 0.27 && y < 0.33 && z > 0.335;
+          const isFaceDark = isEye || isNose;
+          addLocal(
+            x, y, z,
+            x * 4, (y - 0.30) * 4, (z - 0.25) * 4,
+            isFaceDark ? '#020617' : '#5c240c',
+            isFaceDark ? '#0f172a' : '#a1521b',
+            isFaceDark ? '#1e293b' : '#d97706',
+            isFaceDark ? '@' : ''
+          );
+        }
+      }
+    }
+
+    // 4. Two cute small rounded ears on top of the head
+    for (const side of [-1, 1]) {
+      for (let a = 0; a < 10; a++) {
+        const th = (a / 10) * Math.PI * 2;
+        addLocal(side * 0.085 + Math.cos(th) * 0.022, 0.41 + Math.sin(th) * 0.022, 0.19, side, 0.8, 0, '#2c0f04', '#5c240c', '#92400e', '#');
+      }
+    }
+
+    // 5. Optional tiny tangerine orange balanced on top of capybara's head!
+    if (cfg.hasOrange) {
+      for (let li = 0; li <= 5; li++) {
+        const phi = (li / 5) * Math.PI;
+        const sinP = Math.sin(phi);
+        const cosP = Math.cos(phi);
+        const lonN = li === 0 || li === 5 ? 1 : Math.max(5, Math.round(sinP * 10));
+        for (let lj = 0; lj < lonN; lj++) {
+          const th = (lj / lonN) * Math.PI * 2;
+          const nx = sinP * Math.cos(th);
+          const ny = cosP;
+          const nz = sinP * Math.sin(th);
+          addLocal(nx * 0.058, 0.445 + ny * 0.052, 0.25 + nz * 0.058, nx, ny, nz, '#c2410c', '#f97316', '#fdba74', '@');
+        }
+      }
+      addLocal(0, 0.51, 0.25, 0, 1, 0, '#14532d', '#22c55e', '#4ade80', '^');
+      addLocal(0.025, 0.505, 0.25, 0, 1, 0, '#14532d', '#22c55e', '#4ade80', '~');
+    }
+
+    return { cx, cz, baseY, appearAt, points: pts };
+  }
+
+  function buildLotusFlower(cfg, appearAt) {
+    const pts = [];
+    const cx = Math.cos(cfg.angle) * cfg.dist;
+    const cz = Math.sin(cfg.angle) * cfg.dist;
+    const rNorm = cfg.dist / GROUND_RADIUS;
+    const baseY = 0.055 * (1 - rNorm * rNorm);
+    const s = cfg.scale || 1.0;
+
+    const addLocal = (lx, ly, lz, nx, ny, nz, dark, main, hi, chOverride = '') => {
+      pts.push({ lx: lx * s, ly: ly * s, lz: lz * s, nx, ny, nz, dark, main, hi, chOverride });
+    };
+
+    // 1. Wide emerald-green lily pad base
+    for (let ri = 1; ri <= 10; ri++) {
+      const r = (ri / 10) * 0.34;
+      const count = Math.round(r * 110);
+      for (let i = 0; i < count; i++) {
+        const th = (i / count) * Math.PI * 2;
+        // Classic V-notch cut in lily pad
+        if (th > 0.15 && th < 0.42) continue;
+        addLocal(Math.cos(th) * r, 0.015, Math.sin(th) * r, 0, 1, 0, '#14532d', '#15803d', '#4ade80', '=');
+      }
+    }
+
+    // 2. Three concentric rings of cupped, pointed lotus petals
+    const petalRings = [
+      { count: 10, len: 0.28, lift: 0.13, width: 0.075, rotOff: 0, d: '#9d174d', m: '#ec4899', h: '#fbcfe8' },
+      { count: 8, len: 0.23, lift: 0.21, width: 0.068, rotOff: 0.35, d: '#be185d', m: '#f472b6', h: '#fce7f3' },
+      { count: 6, len: 0.17, lift: 0.25, width: 0.055, rotOff: 0.18, d: '#db2777', m: '#f9a8d4', h: '#ffffff' }
+    ];
+    for (const ring of petalRings) {
+      for (let p = 0; p < ring.count; p++) {
+        const pAng = (p / ring.count) * Math.PI * 2 + ring.rotOff;
+        const dirX = Math.cos(pAng);
+        const dirZ = Math.sin(pAng);
+        const perpX = -dirZ;
+        const perpZ = dirX;
+        for (let u = 0.10; u <= 1.0; u += 0.085) {
+          // Pointed teardrop petal profile
+          const halfW = Math.sin(Math.pow(u, 0.85) * Math.PI) * ring.width;
+          const py = 0.03 + Math.sin(u * Math.PI * 0.65) * ring.lift;
+          const dist = u * ring.len;
+          for (let w = -halfW; w <= halfW + 0.001; w += 0.022) {
+            const isTip = u > 0.72;
+            addLocal(
+              dirX * dist + perpX * w,
+              py,
+              dirZ * dist + perpZ * w,
+              dirX * 0.45, 0.88, dirZ * 0.45,
+              ring.d,
+              isTip ? ring.h : ring.m,
+              '#ffffff',
+              isTip ? '*' : '@'
+            );
+          }
+        }
+      }
+    }
+
+    // 3. Golden-yellow lotus seed pod / stamen center
+    for (let li = 0; li <= 5; li++) {
+      const phi = (li / 5) * (Math.PI / 2);
+      const r = Math.cos(phi) * 0.085;
+      const y = 0.06 + Math.sin(phi) * 0.095;
+      const count = li === 5 ? 1 : Math.max(6, Math.round(r * 140));
+      for (let i = 0; i < count; i++) {
+        const th = (i / count) * Math.PI * 2;
+        addLocal(Math.cos(th) * r, y, Math.sin(th) * r, 0, 1, 0, '#ca8a04', '#facc15', '#fef08a', '*');
+      }
+    }
+
+    return { cx, cz, baseY, appearAt, points: pts };
+  }
+
   function buildPresentsForPreset(preset) {
     if (preset === 'km') {
       const items = [
-        // 1. PS5 (front-center-right, tall iconic white/black/blue tower)
         (t) => buildPS5({ angle: 1.25, dist: 1.42, h: 0.70, d: 0.42, rot: -0.22 }, t),
-        // 2. Heineken beer box (front-center-left)
         (t) => buildPaintedBox({ angle: 1.98, dist: 1.42, w: 0.56, h: 0.42, d: 0.38, rot: 0.32 }, paintHeineken, t),
-        // 3. Sài Gòn Bạc cigarettes (scaled bigger for clear visibility!)
         (t) => buildPaintedBox({ angle: 0.58, dist: 1.48, w: 0.36, h: 0.56, d: 0.20, rot: -0.55 }, paintSaiGonBac, t),
-        // 4. Jet cigarettes (scaled bigger for clear visibility!)
         (t) => buildPaintedBox({ angle: 2.68, dist: 1.48, w: 0.36, h: 0.56, d: 0.20, rot: 0.62 }, paintJetCigarette, t),
-        // 5. Tiger beer box
         (t) => buildPaintedBox({ angle: 3.45, dist: 1.44, w: 0.56, h: 0.42, d: 0.38, rot: 0.20 }, paintTiger, t),
-        // 6. 333 beer box
         (t) => buildPaintedBox({ angle: 5.95, dist: 1.44, w: 0.56, h: 0.42, d: 0.38, rot: -0.18 }, paintBeer333, t),
-        // 7. Classic Crimson & Gold Present (kept from initial presents)
         (t) => buildClassicBox({
           angle: 4.30, dist: 1.36, w: 0.48, h: 0.42, d: 0.44, rot: -0.25,
           dark: '#7f1d1d', box: '#dc2626', hi: '#f87171', ribbon: '#fde047', ribDark: '#ca8a04'
         }, t),
-        // 8. Classic Purple & Gold Present (kept from initial presents)
         (t) => buildClassicBox({
           angle: 5.15, dist: 1.36, w: 0.46, h: 0.40, d: 0.42, rot: 0.22,
           dark: '#581c87', box: '#9333ea', hi: '#c084fc', ribbon: '#fde047', ribDark: '#ca8a04'
+        }, t)
+      ];
+      return items.map((fn, idx) => fn(lerp(T_PRESENTS_START, T_PRESENTS_END - 0.35, idx / items.length)));
+    }
+
+    if (preset === 'love') {
+      const items = [
+        // 2 Lush Flower Bouquets
+        (t) => buildFlowerBouquet({ angle: 1.42, dist: 1.38, rot: 0.15, wrapDark: '#9d174d', wrapMain: '#fbcfe8', wrapHi: '#fff1f2' }, t),
+        (t) => buildFlowerBouquet({ angle: 4.55, dist: 1.40, rot: -0.20, wrapDark: '#92400e', wrapMain: '#fde68a', wrapHi: '#fef9c3' }, t),
+        // 3 Standing Blooming Flowers
+        (t) => buildStandingFlower({ angle: 2.22, dist: 1.45, rot: 0.2, h: 0.50, dark: '#9f1239', main: '#f43f5e', hi: '#fda4af' }, t),
+        (t) => buildStandingFlower({ angle: 0.62, dist: 1.45, rot: -0.3, h: 0.46, dark: '#be185d', main: '#f472b6', hi: '#fbcfe8' }, t),
+        (t) => buildStandingFlower({ angle: 3.10, dist: 1.42, rot: 0.4, h: 0.48, dark: '#6d28d9', main: '#c084fc', hi: '#f3e8ff' }, t),
+        // 2 Classic Romantic Gifts
+        (t) => buildClassicBox({
+          angle: 5.45, dist: 1.36, w: 0.48, h: 0.42, d: 0.44, rot: -0.18,
+          dark: '#881337', box: '#e11d48', hi: '#fb7185', ribbon: '#ffffff', ribDark: '#cbd5e1'
+        }, t),
+        (t) => buildClassicBox({
+          angle: 3.82, dist: 1.36, w: 0.46, h: 0.40, d: 0.42, rot: 0.28,
+          dark: '#9d174d', box: '#f472b6', hi: '#fbcfe8', ribbon: '#fef08a', ribDark: '#eab308'
+        }, t)
+      ];
+      return items.map((fn, idx) => fn(lerp(T_PRESENTS_START, T_PRESENTS_END - 0.35, idx / items.length)));
+    }
+
+    if (preset === 'fastfood') {
+      const items = [
+        // Front: Fried Chicken Bucket, Burger, French Fries, and Leaning Pizza against the tree
+        (t) => buildChickenBucket({ angle: 1.58, dist: 1.38 }, t),
+        (t) => buildBurger({ angle: 2.34, dist: 1.44, r: 0.28 }, t),
+        (t) => buildFrenchFries({ angle: 0.84, dist: 1.44, rot: -0.35 }, t),
+        (t) => buildLeaningPizza({ angle: 3.12, dist: 1.24, r: 0.44 }, t),
+        // Back half: second set so fastfood shines from all 360° angles
+        (t) => buildLeaningPizza({ angle: 6.18, dist: 1.24, r: 0.42 }, t),
+        (t) => buildBurger({ angle: 4.02, dist: 1.42, r: 0.26 }, t),
+        (t) => buildFrenchFries({ angle: 4.82, dist: 1.42, rot: 0.25 }, t),
+        (t) => buildChickenBucket({ angle: 5.52, dist: 1.38 }, t)
+      ];
+      return items.map((fn, idx) => fn(lerp(T_PRESENTS_START, T_PRESENTS_END - 0.35, idx / items.length)));
+    }
+
+    if (preset === 'capi') {
+      const items = [
+        // 4 Capybaras in various sizes (Mama, Medium, Baby, Chill)
+        (t) => buildCapybara({ angle: 1.45, dist: 1.44, rot: 0.35, scale: 1.28, hasOrange: true }, t),
+        (t) => buildCapybara({ angle: 2.08, dist: 1.54, rot: 0.10, scale: 0.72, hasOrange: false }, t),
+        (t) => buildCapybara({ angle: 4.45, dist: 1.42, rot: -0.55, scale: 1.05, hasOrange: true }, t),
+        (t) => buildCapybara({ angle: 3.35, dist: 1.48, rot: 0.85, scale: 0.88, hasOrange: false }, t),
+        // 2 Lotus Flowers in 2 slightly different sizes
+        (t) => buildLotusFlower({ angle: 0.58, dist: 1.46, scale: 1.12 }, t),
+        (t) => buildLotusFlower({ angle: 2.72, dist: 1.48, scale: 0.86 }, t),
+        // 2 Classic Christmas Gifts kept alongside
+        (t) => buildClassicBox({
+          angle: 5.38, dist: 1.36, w: 0.48, h: 0.42, d: 0.44, rot: -0.22,
+          dark: '#7f1d1d', box: '#dc2626', hi: '#f87171', ribbon: '#fde047', ribDark: '#ca8a04'
+        }, t),
+        (t) => buildClassicBox({
+          angle: 6.12, dist: 1.38, w: 0.44, h: 0.38, d: 0.42, rot: 0.25,
+          dark: '#064e3b', box: '#15803d', hi: '#4ade80', ribbon: '#fde047', ribDark: '#ca8a04'
         }, t)
       ];
       return items.map((fn, idx) => fn(lerp(T_PRESENTS_START, T_PRESENTS_END - 0.35, idx / items.length)));
@@ -1017,21 +1844,27 @@
   // Continuous ASCII Snowfall
   // =========================================================================
   const snowChars = ['*', '·', '.', '+', '°'];
+  const heartChars = ['♥', '♡', '♥', '*', '♡'];
+  const heartColorsFar = ['rgba(255, 77, 109, 0.45)', 'rgba(255, 117, 143, 0.58)', 'rgba(255, 179, 193, 0.52)'];
+  const heartColorsNear = ['#ff4d6d', '#ff758f', '#ffb3c1', '#fecdd3', '#f43f5e'];
   let snowflakes = [];
 
   function initSnow(c, r) {
     const count = clamp(Math.floor((c * r) / 160), 90, 260);
+    const isHearts = currentWeather === 'hearts';
+    const charset = isHearts ? heartChars : snowChars;
     snowflakes = [];
     for (let i = 0; i < count; i++) {
       const layer = Math.random();
       snowflakes.push({
         x: Math.random() * c,
         y: Math.random() * r,
-        vy: 6.0 + layer * 10.5,
+        vy: (isHearts ? 4.8 : 6.0) + layer * (isHearts ? 7.5 : 10.5),
         driftAmp: 1.0 + layer * 2.4,
         driftFreq: 0.6 + Math.random() * 1.1,
         phase: Math.random() * Math.PI * 2,
-        ch: snowChars[Math.floor(Math.random() * snowChars.length)],
+        ch: charset[Math.floor(Math.random() * charset.length)],
+        colorIdx: i,
         layer
       });
     }
@@ -1113,10 +1946,23 @@
       currentName = special.displayName;
       currentWish = special.wish;
       currentPreset = special.presentPreset || 'default';
+      currentTopper = special.topper || 'star';
+      currentWeather = special.weather || 'snow';
+      currentBaubleStyle = special.baubleStyle || 'default';
+      currentMusic = special.music || 'christmas.mp3';
     } else {
       currentName = cleaned;
       currentWish = DEFAULT_WISH;
       currentPreset = 'default';
+      currentTopper = 'star';
+      currentWeather = 'snow';
+      currentBaubleStyle = 'default';
+      currentMusic = 'christmas.mp3';
+    }
+
+    if (bgMusic && bgMusic.getAttribute('src') !== currentMusic) {
+      bgMusic.setAttribute('src', currentMusic);
+      bgMusic.load();
     }
 
     presents = buildPresentsForPreset(currentPreset);
@@ -1287,12 +2133,10 @@
         const sc = Math.floor(s.x);
         const sr = Math.floor(s.y);
         if (sc >= 0 && sc < cols && sr >= 0 && sr < rows) {
-          setCell(
-            sr * cols + sc,
-            999,
-            s.ch,
-            s.layer < 0.25 ? 'rgba(186, 230, 253, 0.35)' : 'rgba(226, 232, 240, 0.58)'
-          );
+          const farColor = currentWeather === 'hearts'
+            ? heartColorsFar[s.colorIdx % heartColorsFar.length]
+            : (s.layer < 0.25 ? 'rgba(186, 230, 253, 0.35)' : 'rgba(226, 232, 240, 0.58)');
+          setCell(sr * cols + sc, 999, s.ch, farColor);
         }
       }
     }
@@ -1465,41 +2309,152 @@
         const pop = clamp(easeOutBack(age / 0.38), 0.1, 1.08);
         const r = b.radius * pop;
 
-        for (let si = 0; si < sphereOffsets.length; si++) {
-          const o = sphereOffsets[si];
-          const wx = b.cx + o.nx * r;
-          const wy = b.cy + o.ny * r;
-          const wz = b.cz + o.nz * r;
+        if (currentBaubleStyle === 'love') {
+          if (bi % 2 === 0) {
+            // Cute 3D mini-heart bauble
+            const isCrimson = (bi % 4) === 0;
+            const dCol = isCrimson ? '#9f1239' : '#be185d';
+            const mCol = isCrimson ? '#f43f5e' : '#f472b6';
+            const hCol = isCrimson ? '#fecdd3' : '#fff1f2';
+            const hr = r * 1.15;
+            for (let si = 0; si < miniHeartOffsets.length; si++) {
+              const o = miniHeartOffsets[si];
+              const wx = b.cx + o.nx * hr;
+              const wy = b.cy + o.ny * hr;
+              const wz = b.cz + o.nz * hr;
+              const rnx = o.nx * cosA - o.nz * sinA;
+              const rnz = o.nx * sinA + o.nz * cosA;
+              const lit = clamp(0.28 + (rnx * LIGHT_DIR.x + o.ny * LIGHT_DIR.y + rnz * LIGHT_DIR.z) * 0.72, 0.08, 1);
+              const color = lit > 0.76 ? hCol : (lit > 0.40 ? mCol : dCol);
+              plotPoint(wx, wy, wz, lit > 0.7 ? '@' : '#', color, cosA, sinA, fov, cx, cy, charAspect);
+            }
+          } else {
+            // Romantic rose-gold & pearl glossy spheres
+            const isPearl = (bi % 4) === 1;
+            const dCol = isPearl ? '#cbd5e1' : '#b45309';
+            const mCol = isPearl ? '#fff1f2' : '#fbbf24';
+            const hCol = isPearl ? '#ffffff' : '#fef08a';
+            for (let si = 0; si < sphereOffsets.length; si++) {
+              const o = sphereOffsets[si];
+              const wx = b.cx + o.nx * r;
+              const wy = b.cy + o.ny * r;
+              const wz = b.cz + o.nz * r;
+              const rnx = o.nx * cosA - o.nz * sinA;
+              const rnz = o.nx * sinA + o.nz * cosA;
+              const lit = clamp(0.24 + (rnx * LIGHT_DIR.x + o.ny * LIGHT_DIR.y + rnz * LIGHT_DIR.z) * 0.76, 0.08, 1);
+              const ch = BAUBLE_RAMP[Math.min(BAUBLE_RAMP.length - 1, Math.floor(lit * BAUBLE_RAMP.length))];
+              const color = lit > 0.78 ? hCol : (lit > 0.42 ? mCol : dCol);
+              plotPoint(wx, wy, wz, ch, color, cosA, sinA, fov, cx, cy, charAspect);
+            }
+          }
+        } else if (currentBaubleStyle === 'capi') {
+          if (bi % 2 === 0) {
+            // Plump bright tangerine Orange fruit with green stem & leaf
+            for (let si = 0; si < sphereOffsets.length; si++) {
+              const o = sphereOffsets[si];
+              const wx = b.cx + o.nx * r;
+              const wy = b.cy + o.ny * r * 0.92;
+              const wz = b.cz + o.nz * r;
+              const rnx = o.nx * cosA - o.nz * sinA;
+              const rnz = o.nx * sinA + o.nz * cosA;
+              const lit = clamp(0.24 + (rnx * LIGHT_DIR.x + o.ny * LIGHT_DIR.y + rnz * LIGHT_DIR.z) * 0.76, 0.08, 1);
+              const ch = BAUBLE_RAMP[Math.min(BAUBLE_RAMP.length - 1, Math.floor(lit * BAUBLE_RAMP.length))];
+              const color = lit > 0.78 ? '#fdba74' : (lit > 0.42 ? '#f97316' : '#c2410c');
+              plotPoint(wx, wy, wz, ch, color, cosA, sinA, fov, cx, cy, charAspect);
+            }
+            // Cute green stem & tiny leaf on top of orange
+            plotPoint(b.cx, b.cy + r * 0.98, b.cz, '|', '#15803d', cosA, sinA, fov, cx, cy, charAspect);
+            plotPoint(b.cx + r * 0.25, b.cy + r * 1.05, b.cz, '~', '#4ade80', cosA, sinA, fov, cx, cy, charAspect);
+          } else {
+            // Tiny 3D Capybara perched on the tree branch!
+            const cr = r * 1.15;
+            const outAng = Math.atan2(b.cz, b.cx);
+            const cOut = Math.cos(outAng);
+            const sOut = Math.sin(outAng);
+            for (let si = 0; si < miniCapiOffsets.length; si++) {
+              const o = miniCapiOffsets[si];
+              // Orient tiny capybara facing outward from the tree
+              const ox = o.nx * -sOut + o.nz * cOut;
+              const oz = o.nx * cOut + o.nz * sOut;
+              const wx = b.cx + ox * cr;
+              const wy = b.cy + o.ny * cr;
+              const wz = b.cz + oz * cr;
 
-          const rnx = o.nx * cosA - o.nz * sinA;
-          const rnz = o.nx * sinA + o.nz * cosA;
-          const lit = clamp(0.24 + (rnx * LIGHT_DIR.x + o.ny * LIGHT_DIR.y + rnz * LIGHT_DIR.z) * 0.76, 0.08, 1);
+              let ch = '#';
+              let color = '#b45309';
+              if (o.part === 'face') {
+                ch = '@'; color = '#0f172a';
+              } else if (o.part === 'ear') {
+                ch = '^'; color = '#5c240c';
+              } else if (o.part === 'orange') {
+                ch = '@'; color = '#f97316';
+              } else if (o.part === 'leaf') {
+                ch = '*'; color = '#4ade80';
+              } else {
+                const rnx = ox * cosA - oz * sinA;
+                const rnz = ox * sinA + oz * cosA;
+                const lit = clamp(0.28 + (rnx * LIGHT_DIR.x + o.ny * LIGHT_DIR.y + rnz * LIGHT_DIR.z) * 0.72, 0.08, 1);
+                ch = BAUBLE_RAMP[Math.min(BAUBLE_RAMP.length - 1, Math.floor(lit * BAUBLE_RAMP.length))];
+                color = lit > 0.72 ? '#d97706' : (lit > 0.40 ? '#92400e' : '#5c240c');
+              }
+              plotPoint(wx, wy, wz, ch, color, cosA, sinA, fov, cx, cy, charAspect);
+            }
+          }
+        } else {
+          // Default glossy colorful baubles
+          for (let si = 0; si < sphereOffsets.length; si++) {
+            const o = sphereOffsets[si];
+            const wx = b.cx + o.nx * r;
+            const wy = b.cy + o.ny * r;
+            const wz = b.cz + o.nz * r;
 
-          const ch = BAUBLE_RAMP[Math.min(BAUBLE_RAMP.length - 1, Math.floor(lit * BAUBLE_RAMP.length))];
-          const color = lit > 0.78 ? b.hi : (lit > 0.42 ? b.main : b.dark);
+            const rnx = o.nx * cosA - o.nz * sinA;
+            const rnz = o.nx * sinA + o.nz * cosA;
+            const lit = clamp(0.24 + (rnx * LIGHT_DIR.x + o.ny * LIGHT_DIR.y + rnz * LIGHT_DIR.z) * 0.76, 0.08, 1);
 
-          plotPoint(wx, wy, wz, ch, color, cosA, sinA, fov, cx, cy, charAspect);
+            const ch = BAUBLE_RAMP[Math.min(BAUBLE_RAMP.length - 1, Math.floor(lit * BAUBLE_RAMP.length))];
+            const color = lit > 0.78 ? b.hi : (lit > 0.42 ? b.main : b.dark);
+
+            plotPoint(wx, wy, wz, ch, color, cosA, sinA, fov, cx, cy, charAspect);
+          }
         }
       }
     }
 
     // -----------------------------------------------------------------------
-    // STAGE 3C: Sculptural 3D Golden Star on Top
+    // STAGE 3C: Sculptural 3D Topper (Golden Star OR Glowing Heart for "love")
     // -----------------------------------------------------------------------
     if (animTime >= T_STAR_START) {
       const starProg = easeOutBack((animTime - T_STAR_START) / (T_STAR_END - T_STAR_START));
       const starPulse = 0.95 + 0.06 * Math.sin(animTime * 4.2);
       const scale = Math.max(0.05, starProg) * starPulse;
 
-      for (let i = 0; i < starPoints.length; i++) {
-        const p = starPoints[i];
+      const isHeartTopper = currentTopper === 'heart';
+      const topPts = isHeartTopper ? heartTopPoints : starPoints;
+
+      for (let i = 0; i < topPts.length; i++) {
+        const p = topPts[i];
         const sx = p.x * scale;
         const sy = STAR_Y + (p.y - STAR_Y) * scale;
         const sz = p.z * scale;
 
         let ch;
         let color;
-        if (p.dist < 0.30) {
+        if (isHeartTopper) {
+          if (p.dist < 0.28) {
+            ch = '@';
+            color = '#fff1f2';
+          } else if (p.dist < 0.56) {
+            ch = '#';
+            color = '#fb7185';
+          } else if (p.dist < 0.82) {
+            ch = '%';
+            color = '#f43f5e';
+          } else {
+            ch = '♥';
+            color = '#be123c';
+          }
+        } else if (p.dist < 0.30) {
           ch = '@';
           color = '#ffffff';
         } else if (p.dist < 0.58) {
@@ -1589,12 +2544,10 @@
         if (sc >= 0 && sc < cols && sr >= 0 && sr < rows) {
           const idx = sr * cols + sc;
           if (depthBuf[idx] > -50) {
-            setCell(
-              idx,
-              0.1,
-              s.ch,
-              s.layer > 0.85 ? '#ffffff' : 'rgba(241, 245, 249, 0.85)'
-            );
+            const nearColor = currentWeather === 'hearts'
+              ? heartColorsNear[s.colorIdx % heartColorsNear.length]
+              : (s.layer > 0.85 ? '#ffffff' : 'rgba(241, 245, 249, 0.85)');
+            setCell(idx, 0.1, s.ch, nearColor);
           }
         }
       }
